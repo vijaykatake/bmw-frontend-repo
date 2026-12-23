@@ -16,6 +16,7 @@ import Packaging from "../../Transaction/Ward/Packaging.jsx";
 import WardInChargeApproval from "../../Transaction/Ward/WardInChargeApproval.jsx";
 import StorageAreaShifting from "../../Transaction/Ward/StorageAreaShifting.jsx";
 import WardCollectionVerification from "../../Transaction/BMW Handler/WardCollectionVerification.jsx";
+import BMWBag from "../../Transaction/BMW Handler/BMWBag.jsx";
 
 export default function AppLayout({ user, layout, onLogout }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -68,6 +69,8 @@ export default function AppLayout({ user, layout, onLogout }) {
         <StorageAreaShifting settings={layout.settings} profile={layout.profile} />
      ) : path === "/bmwhandler/wardcollectionverification" ? (
         <WardCollectionVerification settings={layout.settings} profile={layout.profile} />
+    ) : path === "/bmwhandler/bags" || path === "/frontend/bmwhandler/bags" ? (
+        <BMWBag settings={layout.settings} profile={layout.profile} />
     ) : path === "/profile" ? (
       <Profile profile={layout.profile} />
     ) : path === "/change-password" ? (

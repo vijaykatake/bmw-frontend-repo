@@ -56,8 +56,8 @@ BEGIN -- Procedure Start
                 [IsBagEntryDeleted], [BaggedBy], [BaggedDate]
             )
             SELECT 
-                @BMWCategoryId, @BMWTag, @BMWVolume, @BMWScanCode, @BMWDisposalTypeID, 
-                @BMWUnitID, @BMWDisposalLocationID, @BMWStatusID,
+                @BMWCategoryId, @BMWTag, @BMWVolume, @BMWScanCode, @BMWUnitID, 
+                @BMWDisposalTypeID, @BMWDisposalLocationID, @BMWStatusID,
                 ISNULL(@BMWBagEntryRemark, ''), 
                 ISNULL(@BMWStorageRoomRemark, ''), 
                 ISNULL(@BMWDispatchRemark, ''), 
@@ -136,6 +136,15 @@ BEGIN -- Procedure Start
                 [UpdatedDate] = GETDATE()
             WHERE [BagEntryId] = @BMWBagEntryId;
 
+            -- Revert previously linked WardEntry packages back to IN_STORAGE (StatusID = 10) before refreshing BagPackage
+            UPDATE we
+            SET we.[StatusID] = 10,
+                we.[BaggedBy] = NULL,
+                we.[BaggedDate] = NULL
+            FROM [BMWTransaction].[WardEntry] we
+            INNER JOIN [BMWTransaction].[BagPackage] bp ON we.[WardEntryId] = bp.[WardEntryId]
+            WHERE bp.[BagEntryId] = @BMWBagEntryId;
+
             -- Physically Delete Existing Child Records
             DELETE FROM [BMWTransaction].[BagPackage] WHERE [BagEntryId] = @BMWBagEntryId;
             DELETE FROM [BMWTransaction].[BagUnit] WHERE [BagEntryId] = @BMWBagEntryId;
@@ -191,6 +200,18 @@ BEGIN -- Procedure Start
         Begin
             BEGIN TRANSACTION;
 
+            DECLARE @DeleteBagTag VARCHAR(8000);
+            SELECT @DeleteBagTag = [Tag] FROM [BMWTransaction].[BagEntry] WHERE [BagEntryId] = @BMWBagEntryId;
+
+            -- Revert linked WardEntry packages back to IN_STORAGE (StatusID = 10)
+            UPDATE we
+            SET we.[StatusID] = 10,
+                we.[BaggedBy] = NULL,
+                we.[BaggedDate] = NULL
+            FROM [BMWTransaction].[WardEntry] we
+            INNER JOIN [BMWTransaction].[BagPackage] bp ON we.[WardEntryId] = bp.[WardEntryId]
+            WHERE bp.[BagEntryId] = @BMWBagEntryId;
+
             -- Logical Deletion of Master Record
             UPDATE [BMWTransaction].[BagEntry]
             SET [IsBagEntryDeleted] = 1,
@@ -206,7 +227,7 @@ BEGIN -- Procedure Start
             COMMIT TRANSACTION;
 
             -- Required Return Call for Delete Operation
-            EXEC [BMWArchitecture].[ExecuteMessage] 'Delete', '5075', @BMWTag;
+            EXEC [BMWArchitecture].[ExecuteMessage] 'Delete', '5075', ISNULL(NULLIF(LTRIM(RTRIM(@BMWTag)), ''), ISNULL(@DeleteBagTag, ''));
             RETURN;
         End
 
@@ -268,6 +289,11 @@ BEGIN -- Procedure Start
                     FROM [BMWTransaction].[BagUnit] bu
                     WHERE bu.[BagEntryId] = Main.[BagEntryId]
                 ) AS [BMWBagUnitIds],
+                (
+                    SELECT STRING_AGG(CAST(bp.[WardEntryId] AS VARCHAR(MAX)), ',')
+                    FROM [BMWTransaction].[BagPackage] bp
+                    WHERE bp.[BagEntryId] = Main.[BagEntryId]
+                ) AS [BMWBagPackageIds],
                 Main.*,
                 s.[StatusCode],
                 s.[StatusDescription]
@@ -494,7 +520,14 @@ BEGIN -- Procedure Start
             LEFT JOIN [BMWApplication].[Users] [SRShiftB] ON [SRShiftB].UserID = [Main].StorageRoomShiftedBy
             LEFT JOIN [BMWApplication].[Users] [DispB] ON [DispB].UserID = [Main].DispatchedBy
             WHERE [Main].[IsWardEntryDeleted] = 'false'
-              AND [Main].[StatusID] = 10
+              AND (
+                    [Main].[StatusID] = 10
+                    OR (
+                        @BMWBagEntryId IS NOT NULL
+                        AND @BMWBagEntryId > 0
+                        AND [Main].[WardEntryId] IN (SELECT [WardEntryId] FROM [BMWTransaction].[BagPackage] WHERE [BagEntryId] = @BMWBagEntryId)
+                    )
+                  )
               AND [Main].[CategoryId] = @BMWCategoryId
               AND (
                     @BMWBagTypeIds IS NULL 
