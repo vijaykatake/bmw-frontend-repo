@@ -29,27 +29,6 @@ export default function LoginScreen({ onLogin }) {
       return
     }
 
-  async function checkBackendConnection() {
-    setCheckingConnection(true)
-    setConnectionCheck(null)
-    try {
-      const response = await fetch(`${API_BASE_URL}/api/auth/session`, {
-        credentials: 'include',
-        cache: 'no-store',
-      })
-      setConnectionCheck({
-        type: 'success',
-        text: `Backend is reachable and CORS allowed this frontend to read the response (HTTP ${response.status}).`,
-      })
-    } catch {
-      setConnectionCheck({
-        type: 'error',
-        text: 'The browser could not read the backend response. Check the backend URL, HTTPS certificate, network access, and CORS configuration.',
-      })
-    } finally {
-      setCheckingConnection(false)
-    }
-  }
     setSubmitting(true)
     try {
         const response = await fetch(`${API_BASE_URL}/api/auth/login`, {
@@ -85,6 +64,28 @@ export default function LoginScreen({ onLogin }) {
       setSubmitting(false)
     }
 
+  }
+
+  async function checkBackendConnection() {
+    setCheckingConnection(true)
+    setConnectionCheck(null)
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/auth/session`, {
+        credentials: 'include',
+        cache: 'no-store',
+      })
+      setConnectionCheck({
+        type: 'success',
+        text: `Backend is reachable and CORS allowed this frontend to read the response (HTTP ${response.status}).`,
+      })
+    } catch {
+      setConnectionCheck({
+        type: 'error',
+        text: 'The browser could not read the backend response. Check the backend URL, HTTPS certificate, network access, and CORS configuration.',
+      })
+    } finally {
+      setCheckingConnection(false)
+    }
   }
 
   function cancel() {
