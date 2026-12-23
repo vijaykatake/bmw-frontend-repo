@@ -16,6 +16,8 @@ export default function LoginScreen({ onLogin }) {
   const [showPassword, setShowPassword] = useState(false)
   const [message, setMessage] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [connectionCheck, setConnectionCheck] = useState(null)
+  const [checkingConnection, setCheckingConnection] = useState(false)
   const [forgotMessage, setForgotMessage] = useState('')
   const [errorDialog, setErrorDialog] = useState(null)
 
@@ -26,6 +28,28 @@ export default function LoginScreen({ onLogin }) {
       setMessage('Login ID and password are required.')
       return
     }
+
+  async function checkBackendConnection() {
+    setCheckingConnection(true)
+    setConnectionCheck(null)
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/auth/session`, {
+        credentials: 'include',
+        cache: 'no-store',
+      })
+      setConnectionCheck({
+        type: 'success',
+        text: `Backend is reachable and CORS allowed this frontend to read the response (HTTP ${response.status}).`,
+      })
+    } catch {
+      setConnectionCheck({
+        type: 'error',
+        text: 'The browser could not read the backend response. Check the backend URL, HTTPS certificate, network access, and CORS configuration.',
+      })
+    } finally {
+      setCheckingConnection(false)
+    }
+  }
     setSubmitting(true)
     try {
         const response = await fetch(`${API_BASE_URL}/api/auth/login`, {
@@ -142,6 +166,12 @@ async function readJsonResponse(response) {
         </form>
          {submitting && <div className="absolute inset-0 z-10 flex items-center justify-center rounded-lg p-4" style={{ background: 'color-mix(in srgb, var(--app-content-bg) 78%, transparent)', backdropFilter: 'blur(2px)' }}><div role="status" className="flex items-center gap-3 rounded-xl border px-5 py-4 text-base font-semibold shadow-lg" style={{ background: 'var(--app-content-bg)', color: 'var(--app-primary)', borderColor: 'var(--app-border)' }}><FontAwesomeIcon icon={faSpinner} spin />Signing in, please wait...</div></div>}
          </div>
+          <div className="mt-5 border-t pt-4 text-center" style={{ borderColor: 'var(--app-border)' }}>
+            <button type="button" onClick={checkBackendConnection} disabled={checkingConnection} className="text-sm font-medium hover:underline disabled:opacity-60" style={{ color: 'var(--bmw-accent)' }}>
+              {checkingConnection ? 'Checking backend connection...' : 'Test backend / CORS connection'}
+            </button>
+            {connectionCheck && <p role="status" className="mt-2 text-xs" style={{ color: connectionCheck.type === 'success' ? 'var(--app-success, #15803d)' : 'var(--app-primary)' }}>{connectionCheck.text}</p>}
+          </div>
          <p className="mt-6 text-center text-xs" style={{ color: 'var(--app-muted-text)' }}>{BMW_VERSION}{activeTheme ? ` ... ${activeTheme.themeName}` : ''}</p>
       </section>
     </main>
